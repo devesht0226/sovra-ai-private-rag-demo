@@ -3,10 +3,22 @@
 import { useCallback, useState } from "react";
 import { AnswerText } from "./AnswerText";
 
-const API_BASE =
-  typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
-    ? process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "")
-    : "http://127.0.0.1:8000";
+/** Default public API when the site is served from vercel.app and env var was not inlined at build time */
+const VERCEL_FALLBACK_API = "https://sovra-ai-private-rag-demo.onrender.com";
+
+function resolveApiBase(): string {
+  const fromEnv = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/$/, "");
+
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host.endsWith("vercel.app")) {
+      return VERCEL_FALLBACK_API;
+    }
+  }
+
+  return "http://127.0.0.1:8000";
+}
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -39,8 +51,9 @@ export function ChatPanel() {
     setLoading(true);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
+    const apiBase = resolveApiBase();
     try {
-      const res = await fetch(`${API_BASE}/chat`, {
+      const res = await fetch(`${apiBase}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: t }),
@@ -58,10 +71,10 @@ export function ChatPanel() {
     } catch (e) {
       const msg =
         e instanceof Error && e.name === "AbortError"
-          ? "Request timed out. Check that the API is running at " + API_BASE
+          ? "Request timed out. Check that the API is running at " + apiBase
           : e instanceof Error
             ? e.message
-            : "Could not reach the local API. Start the FastAPI server (see README).";
+            : "Could not reach the API. If testing locally, start FastAPI (see README). If on Vercel, check NEXT_PUBLIC_API_URL and CORS.";
       setError(msg);
     } finally {
       window.clearTimeout(timeoutId);
