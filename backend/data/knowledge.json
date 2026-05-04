@@ -1,0 +1,72 @@
+[
+  {
+    "id": "veh-lane-1",
+    "category": "automotive",
+    "title": "Lane assist / lane keeping",
+    "text": "To enable lane assist: use the steering wheel or center console control labeled Lane Keep or LKA. Press the button until the cluster shows the lane lines icon in white (ready) or green (active). Some models require the system to be on in settings: Menu > Driver Assistance > Lane Keep Assist > On. Disable by pressing the same button or when turn signal is on (varies by OEM).",
+    "tags": "lane assist lane keeping LKA enable driver assistance"
+  },
+  {
+    "id": "veh-tire-1",
+    "category": "automotive",
+    "title": "Low tire pressure",
+    "text": "If tire pressure is low: 1) Find a safe place to stop. 2) Check the label on the driver door jamb for the correct cold pressure. 3) Inflate to spec with a portable pump or at a service station. 4) If a tire is visibly damaged or continually losing air, do not drive at speed—use the spare or call assistance. 5) After inflating, reset the TPMS in settings if your vehicle requires it: Vehicle > Tire Pressure > Calibrate/Reset.",
+    "tags": "tire pressure low TPMS warning inflation"
+  },
+  {
+    "id": "veh-phone-1",
+    "category": "automotive",
+    "title": "Connect phone to the car",
+    "text": "To connect your phone: On the vehicle, open Settings or Phone, then Add Device / Bluetooth. On your phone, enable Bluetooth and select the vehicle name. Pair using the PIN shown on the screen if prompted. For wireless Apple CarPlay or Android Auto, enable Wi‑Fi on the head unit and follow the first-time setup wizard. USB connection may be required once for authorization on some models.",
+    "tags": "phone bluetooth carplay android auto connect pairing"
+  },
+  {
+    "id": "veh-acc-1",
+    "category": "automotive",
+    "title": "Adaptive cruise control (ACC)",
+    "text": "Adaptive cruise control maintains a set speed and automatically adjusts to slower traffic ahead using radar/camera. To engage: press ON, set desired speed, then SET/- or RES/+ . Following distance is adjusted with a gap control button (often labeled with car icons). ACC may disengage if sensors are obstructed; keep sensors clean. It is a driver aid—not for hands-off use unless paired with an approved L2 system.",
+    "tags": "adaptive cruise control ACC following distance radar"
+  },
+  {
+    "id": "veh-diag-1",
+    "category": "automotive",
+    "title": "Check engine light steady vs flashing",
+    "text": "A steady check-engine light often allows continued cautious driving to a shop; note any loss of power or new noises. A flashing check-engine light indicates a severe misfire—reduce load, avoid high RPM, and stop as soon as safe. Use an OBD-II reader for codes if available; document symptoms for your technician.",
+    "tags": "check engine OBD misfire diagnostic warning"
+  },
+  {
+    "id": "veh-ev-1",
+    "category": "automotive",
+    "title": "EV charging basics",
+    "text": "For AC home charging, use the OEM cable or a wallbox on the correct current setting. DC fast charging heats the pack—avoid repeated back-to-back fast charges on hot days if possible. Preconditioning before a trip can improve range and charging speed on some vehicles.",
+    "tags": "EV charging battery DC fast precondition"
+  },
+  {
+    "id": "ent-doc-1",
+    "category": "enterprise",
+    "title": "Private document assistant",
+    "text": "Enterprises deploy a local assistant over internal PDFs, policies, and runbooks. Retrieval runs over an on-prem vector or keyword index; the model never sends documents to the public cloud. Access control maps users and roles to document collections.",
+    "tags": "enterprise documents policy RAG on-prem secure"
+  },
+  {
+    "id": "ent-workflow-1",
+    "category": "enterprise",
+    "title": "Internal workflow automation",
+    "text": "Workflow automation with private AI: approve drafts against internal guidelines, route tickets using local classification, and summarize incident threads without exporting data. Integrations use APIs that stay inside the VPC.",
+    "tags": "workflow automation VPC internal integration"
+  },
+  {
+    "id": "ent-security-1",
+    "category": "enterprise",
+    "title": "Data residency and leakage",
+    "text": "On-prem and on-device inference reduces data leakage risk: prompts, retrieved chunks, and model weights stay under customer control. Audit logs can remain local for regulated industries.",
+    "tags": "data leakage residency audit compliance security"
+  },
+  {
+    "id": "tech-stack-1",
+    "category": "technology",
+    "title": "Why local inference",
+    "text": "Small language models and quantized weights (e.g., GGUF via llama.cpp) run on CPUs or NPUs in the vehicle or edge server. This yields predictable latency, offline operation, and no recurring cloud inference cost for every query.",
+    "tags": "why local inference benefits usage best cloud vs on prem small LLM llama.cpp GGUF quantized CPU NPU edge offline latency cost"
+  }
+]

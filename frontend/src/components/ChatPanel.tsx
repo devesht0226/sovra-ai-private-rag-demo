@@ -1,0 +1,168 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { AnswerText } from "./AnswerText";
+
+const API_BASE =
+  typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+    ? process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "")
+    : "http://127.0.0.1:8000";
+
+type Msg = { role: "user" | "assistant"; content: string };
+
+const SUGGESTIONS = [
+  "How do I enable lane assist?",
+  "What should I do if tire pressure is low?",
+  "How do I connect my phone to the car?",
+  "Explain adaptive cruise control",
+  "How does on-prem document search work for enterprise?",
+];
+
+export function ChatPanel() {
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<Msg[]>([
+    {
+      role: "assistant",
+      content:
+        "Ask anything from the **local knowledge base** — vehicle how-tos, safety, or enterprise private-assistant topics. Nothing leaves your machine in this demo.",
+    },
+  ]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = useCallback(async (text: string) => {
+    const t = text.trim();
+    if (!t || loading) return;
+    setError(null);
+    setMessages((m) => [...m, { role: "user", content: t }]);
+    setInput("");
+    setLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: t }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(err || res.statusText);
+      }
+      const data = await res.json();
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: data.answer as string },
+      ]);
+    } catch (e) {
+      const msg =
+        e instanceof Error && e.name === "AbortError"
+          ? "Request timed out. Check that the API is running at " + API_BASE
+          : e instanceof Error
+            ? e.message
+            : "Could not reach the local API. Start the FastAPI server (see README).";
+      setError(msg);
+    } finally {
+      window.clearTimeout(timeoutId);
+      setLoading(false);
+    }
+  }, [loading]);
+
+  return (
+    <div className="relative z-10 rounded-2xl border border-sovra-border bg-sovra-surface/80 backdrop-blur-sm overflow-hidden shadow-xl shadow-black/40 flex flex-col max-h-[min(640px,75vh)]">
+      <div
+        className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 border-b border-sovra-border bg-sovra-bg/50 shrink-0"
+        role="status"
+        aria-label="This demo runs on your machine with no required cloud inference"
+      >
+        <div className="flex flex-wrap gap-2 items-center">
+          <span className="text-[10px] uppercase tracking-wider text-sovra-muted hidden sm:inline">
+            Status
+          </span>
+          <Badge text="Running locally" />
+          <Badge text="Private AI" />
+          <Badge text="No cloud dependency" />
+        </div>
+        <span className="text-xs text-sovra-muted font-mono">TF-IDF RAG · on-device</span>
+      </div>
+
+      <div className="p-4 flex-1 min-h-0 overflow-y-auto space-y-4">
+        {messages.map((msg, i) => (
+          <div
+            key={i}
+            className={
+              msg.role === "user"
+                ? "ml-8 rounded-xl bg-sovra-accent/10 border border-sovra-accent/30 px-4 py-3"
+                : "mr-8 rounded-xl bg-sovra-bg border border-sovra-border px-4 py-3"
+            }
+          >
+            {msg.role === "user" ? (
+              <p className="text-sm text-slate-100">{msg.content}</p>
+            ) : (
+              <AnswerText text={msg.content} />
+            )}
+          </div>
+        ))}
+        {loading && (
+          <p className="text-sm text-sovra-muted animate-pulse">Retrieving from local index…</p>
+        )}
+        {error && (
+          <p className="text-sm text-red-400 border border-red-500/30 rounded-lg px-3 py-2 bg-red-950/40">
+            {error}
+          </p>
+        )}
+      </div>
+
+      <div className="px-4 pb-2 flex flex-wrap gap-2 shrink-0">
+        {SUGGESTIONS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => send(s)}
+            disabled={loading}
+            className="text-xs px-2.5 py-1 rounded-full border border-sovra-border text-sovra-muted hover:text-sovra-accent hover:border-sovra-accent/50 transition-colors disabled:opacity-50"
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="p-4 pt-0 flex gap-2 shrink-0 border-t border-sovra-border/60 bg-sovra-bg/30 pointer-events-auto"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
+      >
+        <label htmlFor="sovra-chat-input" className="sr-only">
+          Your question
+        </label>
+        <input
+          id="sovra-chat-input"
+          className="flex-1 rounded-xl bg-sovra-bg border border-sovra-border px-4 py-3 text-sm text-slate-100 placeholder:text-sovra-muted focus:outline-none focus:ring-2 focus:ring-sovra-accent/40"
+          placeholder="Type a question…"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          autoComplete="off"
+          enterKeyHint="send"
+        />
+        <button
+          type="submit"
+          disabled={loading || !input.trim()}
+          className="rounded-xl bg-sovra-accent text-sovra-bg font-semibold px-5 py-3 text-sm hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        >
+          {loading ? "…" : "Send"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Badge({ text }: { text: string }) {
+  return (
+    <span className="text-xs font-medium px-2.5 py-1 rounded-full border border-sovra-accent/35 text-sovra-accent bg-sovra-accent/10">
+      {text}
+    </span>
+  );
+}
