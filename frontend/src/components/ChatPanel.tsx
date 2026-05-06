@@ -55,6 +55,8 @@ const SUGGESTIONS = [
   "How does on-prem document search work for enterprise?",
 ];
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
 export function ChatPanel() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([
@@ -128,16 +130,29 @@ export function ChatPanel() {
     setMessages((m) => [...m, { role: "user", content: t }]);
     setInput("");
     setLoading(true);
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
     const apiBase = resolveApiBase();
+    const makeRequest = async () => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const res = await fetch(`${apiBase}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: t }),
+          signal: controller.signal,
+        });
+        return res;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
     try {
-      const res = await fetch(`${apiBase}/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: t }),
-        signal: controller.signal,
-      });
+      // Render free tier may be cold for the first request; retry once before surfacing an error.
+      let res = await makeRequest();
+      if (!res.ok && res.status >= 500) {
+        await new Promise((r) => window.setTimeout(r, 1200));
+        res = await makeRequest();
+      }
       if (!res.ok) {
         const err = await res.text();
         throw new Error(err || res.statusText);
@@ -150,13 +165,12 @@ export function ChatPanel() {
     } catch (e) {
       const msg =
         e instanceof Error && e.name === "AbortError"
-          ? "Request timed out. Check that the API is running at " + apiBase
+          ? "Request timed out while waking the API. Please retry in a few seconds: " + apiBase
           : e instanceof Error
             ? e.message
             : "Could not reach the API. If testing locally, start FastAPI (see README). If on Vercel, check NEXT_PUBLIC_API_URL and CORS.";
       setError(msg);
     } finally {
-      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   }, [loading]);
@@ -267,7 +281,7 @@ export function ChatPanel() {
               : "border-sovra-border text-slate-200 bg-sovra-surface/60 hover:border-sovra-accent/50"
           } disabled:opacity-40 disabled:cursor-not-allowed`}
         >
-          {isListening ? "Stop Mic" : "Mic"}
+          {isListening ? "◼" : "🎤"}
         </button>
         <button
           type="submit"
