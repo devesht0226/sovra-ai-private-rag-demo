@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnswerText } from "./AnswerText";
 
 /** Default public API when the site is served from vercel.app and env var was not inlined at build time */
@@ -22,6 +22,31 @@ function resolveApiBase(): string {
 
 type Msg = { role: "user" | "assistant"; content: string };
 
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type SpeechRecognitionEventLike = {
+  resultIndex: number;
+  results: ArrayLike<{
+    isFinal: boolean;
+    0: { transcript: string };
+  }>;
+};
+
+type SpeechRecognitionErrorLike = {
+  error: string;
+};
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
 const SUGGESTIONS = [
   "How do I enable lane assist?",
   "What should I do if tire pressure is low?",
@@ -41,6 +66,60 @@ export function ChatPanel() {
   ]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ctor = (
+      window as Window & {
+        SpeechRecognition?: SpeechRecognitionCtor;
+        webkitSpeechRecognition?: SpeechRecognitionCtor;
+      }
+    ).SpeechRecognition ??
+      (
+        window as Window & {
+          SpeechRecognition?: SpeechRecognitionCtor;
+          webkitSpeechRecognition?: SpeechRecognitionCtor;
+        }
+      ).webkitSpeechRecognition;
+
+    if (!ctor) {
+      setSpeechSupported(false);
+      return;
+    }
+
+    const recognition = new ctor();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onresult = (event) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        transcript += event.results[i][0].transcript;
+      }
+      setInput(transcript.trimStart());
+    };
+
+    recognition.onerror = (event) => {
+      setError(`Speech input error: ${event.error}`);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setSpeechSupported(true);
+
+    return () => {
+      recognition.stop();
+      recognitionRef.current = null;
+    };
+  }, []);
 
   const send = useCallback(async (text: string) => {
     const t = text.trim();
@@ -81,6 +160,22 @@ export function ChatPanel() {
       setLoading(false);
     }
   }, [loading]);
+
+  const toggleVoiceInput = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
+      setError("Speech input is not supported in this browser.");
+      return;
+    }
+    setError(null);
+    if (isListening) {
+      recognition.stop();
+      setIsListening(false);
+      return;
+    }
+    recognition.start();
+    setIsListening(true);
+  }, [isListening]);
 
   return (
     <div className="relative z-10 rounded-2xl border border-sovra-border bg-sovra-surface/80 backdrop-blur-sm overflow-hidden shadow-xl shadow-black/40 flex flex-col max-h-[min(640px,75vh)]">
@@ -161,6 +256,20 @@ export function ChatPanel() {
           enterKeyHint="send"
         />
         <button
+          type="button"
+          onClick={toggleVoiceInput}
+          disabled={!speechSupported || loading}
+          aria-label={isListening ? "Stop voice input" : "Start voice input"}
+          title={isListening ? "Stop voice input" : "Start voice input"}
+          className={`rounded-xl border px-4 py-3 text-sm font-semibold transition-all ${
+            isListening
+              ? "border-red-400/70 text-red-300 bg-red-950/30"
+              : "border-sovra-border text-slate-200 bg-sovra-surface/60 hover:border-sovra-accent/50"
+          } disabled:opacity-40 disabled:cursor-not-allowed`}
+        >
+          {isListening ? "Stop Mic" : "Mic"}
+        </button>
+        <button
           type="submit"
           disabled={loading || !input.trim()}
           className="rounded-xl bg-sovra-accent text-sovra-bg font-semibold px-5 py-3 text-sm hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -168,6 +277,11 @@ export function ChatPanel() {
           {loading ? "…" : "Send"}
         </button>
       </form>
+      {!speechSupported && (
+        <p className="px-4 pb-3 text-xs text-sovra-muted">
+          Speech input is unavailable in this browser. Use Chrome or Edge and allow microphone access.
+        </p>
+      )}
     </div>
   );
 }
